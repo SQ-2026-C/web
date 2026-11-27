@@ -21,7 +21,7 @@
     "check:deadcode": "knip",
     "check:all": "pnpm check:types && pnpm lint --fix && pnpm format:write && pnpm test:unit --run",
     "test:e2e": "cd tests/e2e && pnpm bddgen && pnpm playwright test",
-    "test:teamC": "vitest --config ./tests/unit/config/vitest.config.ts --run contract.spec.ts"
+    "test-front:teamC": "vitest --config ./tests/unit/config/vitest.config.ts --run contract.spec.ts"
   },
   "browserslist": [
     "last 1 year",
