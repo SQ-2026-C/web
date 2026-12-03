@@ -12,6 +12,10 @@ import {
 } from '../../../packages/web-test-helpers/src'
 
 describe('GET /v1beta1/drives', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('requests project drives through the authenticated Graph client', async () => {
     const mocks = defaultComponentMocks()
     mocks.$clientService.graphAuthenticated.drives.listAllDrives.mockResolvedValue([])
@@ -65,6 +69,7 @@ describe('GET /v1beta1/drives', () => {
     ['an invalid OData query', 'Invalid OData query'],
     ['an unsupported order-by field', 'Unsupported order-by field']
   ])('shows an error when the request fails with 400 for %s', async (_cause, message) => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const error = createHttpError({ message, statusCode: 400, xReqId: '' })
     const mocks = defaultComponentMocks()
     mocks.$clientService.graphAuthenticated.drives.listAllDrives.mockRejectedValue(error)
@@ -83,6 +88,7 @@ describe('GET /v1beta1/drives', () => {
       title: 'Failed to load spaces',
       errors: [error]
     })
+    expect(consoleError).toHaveBeenCalledWith(error)
 
     wrapper.unmount()
   })

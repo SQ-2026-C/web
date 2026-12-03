@@ -25,6 +25,7 @@ export default defineConfig({
       '**/cypress/**',
       '**/.{claude,idea,git,cache,output,temp}/**',
       '**/{karma,rollup,webpack,vite,vitest,jest,ava,babel,nyc,cypress,tsup,build}.config.*',
+      'tests/integration/**',
       '.pnpm-store/*',
       'e2e/**'
     ],

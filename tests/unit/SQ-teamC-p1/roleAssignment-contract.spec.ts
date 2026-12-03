@@ -1,8 +1,10 @@
 import { flushPromises } from '@vue/test-utils'
+import { mock } from 'vitest-mock-extended'
 import { createHttpError } from '../../../packages/web-client/src/helpers/httpError'
 import EditPanel from '../../../packages/web-app-admin-settings/src/components/Users/SideBar/EditPanel.vue'
 import type { AppRole, AppRoleAssignment, User } from '../../../packages/web-client/src/graph/generated'
 import CompareSaveDialog from '../../../packages/web-pkg/src/components/SideBar/CompareSaveDialog.vue'
+import type { AuthServiceInterface } from '../../../packages/web-pkg/src/composables/authContext/useAuthService'
 import {
   defaultComponentMocks,
   defaultPlugins,
@@ -115,7 +117,10 @@ describe('POST /v1.0/users/{user-id}/appRoleAssignments', () => {
 })
 
 function getWrapper() {
-  const mocks = defaultComponentMocks()
+  const mocks = {
+    ...defaultComponentMocks(),
+    $authService: mock<AuthServiceInterface>()
+  }
   const user = {
     id: '22222222-2222-4222-8222-222222222222',
     displayName: 'Jan User',
