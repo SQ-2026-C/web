@@ -17,7 +17,7 @@ import type { User } from '../../packages/web-client/src/graph/generated'
 import {
   ClientService,
   type ClientServiceOptions
-} from '../../packages/web-pkg/src/services/client/client'
+} from '../../packages/web-pkg/src/services/client/client.ts'
 import AccountInformation from '../../packages/web-runtime/src/pages/account/accountInformation.vue'
 import { defaultComponentMocks, defaultPlugins, mount } from '../../packages/web-test-helpers/src'
 
@@ -390,7 +390,8 @@ describe('GET /v1.0/me consumer interface', () => {
               }
             }),
             mocks,
-            provide: mocks
+            provide: mocks,
+            stubs: { AvatarUpload: true }
           }
         })
 
