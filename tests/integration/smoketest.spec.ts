@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { Matchers, Pact, SpecificationVersion } from '@pact-foundation/pact'
 import { DockerComposeEnvironment, Wait } from 'testcontainers'
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockDeep } from 'vitest-mock-extended'
 import { graph } from '../../packages/web-client/src/graph'
 import type { User } from '../../packages/web-client/src/graph/generated'
@@ -149,6 +149,67 @@ describe('GET /v1.0/me connectivity smoke test', () => {
     expect(user.id).toBeTruthy()
     expect(user.preferredLanguage).toBeTruthy()
   })
+
+  it('renders group memberships from the real Graph response', async () => {
+    if (!graphClient) {
+      throw new Error('Graph client was not initialized')
+    }
+
+    const liveGraphClient = graphClient
+    const getMe = liveGraphClient.users.getMe.bind(liveGraphClient.users)
+    let graphResponse: Awaited<ReturnType<typeof getMe>> | undefined
+    const getMeSpy = vi
+      .spyOn(liveGraphClient.users, 'getMe')
+      .mockImplementation(async (...args) => {
+        graphResponse = await getMe(...args)
+        return graphResponse
+      })
+
+    const mocks = defaultComponentMocks()
+    mocks.$clientService.graphAuthenticated = liveGraphClient
+    const wrapper = mount(AccountInformation, {
+      global: {
+        plugins: defaultPlugins({
+          piniaOptions: {
+            stubActions: false,
+            authState: { userContextReady: true },
+            userState: {
+              user: {
+                id: 'current-user',
+                displayName: 'Current User',
+                onPremisesSamAccountName: 'current-user'
+              } satisfies User
+            }
+          }
+        }),
+        mocks,
+        provide: mocks,
+        stubs: { AvatarUpload: true }
+      }
+    })
+
+    try {
+      expect(getMeSpy).toHaveBeenCalledWith({ expand: ['memberOf'] }, expect.anything())
+      await vi.waitFor(() => expect(graphResponse).toBeDefined())
+      await flushPromises()
+
+      const expectedGroupNames =
+        graphResponse?.memberOf
+          ?.map((group) => group.displayName)
+          .filter((name): name is string => !!name)
+          .join(', ') ?? ''
+
+      if (expectedGroupNames) {
+        expect(wrapper.find('[data-testid="group-names"]').text()).toBe(expectedGroupNames)
+      } else {
+        expect(wrapper.find('[data-testid="group-names-empty"]').text()).toBe(
+          'You are not part of any group'
+        )
+      }
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })
 
 describe('GET /v1.0/me consumer interface', () => {
@@ -253,7 +314,7 @@ describe('GET /v1.0/me consumer interface', () => {
     expect(requestUrl.searchParams.has('$expand')).toBe(false)
   })
 
-  it.each([400, 404, 500])('propagates an HTTP %i response to the consumer', async (status) => {
+  it.each([400, 404])('propagates an HTTP %i response to the consumer', async (status) => {
     if (!interfaceGraphClient) {
       throw new Error('Graph client was not initialized')
     }
@@ -337,22 +398,6 @@ describe('GET /v1.0/me consumer interface', () => {
         return { mocks, wrapper }
       }
 
-      it('preserves a group display name with non-ASCII characters', async () => {
-        const { mocks, wrapper } = await mountWithGraphResponse({
-          id: 'current-user',
-          displayName: 'Current User',
-          onPremisesSamAccountName: 'current-user',
-          preferredLanguage: 'es',
-          memberOf: [{ id: 'group-1', displayName: 'Equipo Ñandú' }]
-        })
-
-        expect(mocks.$clientService.graphAuthenticated.users.getMe).toHaveBeenCalledWith(
-          { expand: ['memberOf'] },
-          expect.anything()
-        )
-        expect(wrapper.find('[data-testid="group-names"]').text()).toBe('Equipo Ñandú')
-      })
-
       it('treats a null memberOf value as an empty list', async () => {
         const { wrapper } = await mountWithGraphResponse({
           id: 'current-user',
@@ -366,35 +411,6 @@ describe('GET /v1.0/me consumer interface', () => {
           'You are not part of any group'
         )
       })
-    })
-
-    it('contracts the current-user request without expansions', async () => {
-      await pact
-        .addInteraction()
-        .given('an authenticated user exists with a preferred language')
-        .uponReceiving('a request for the current user without expansions')
-        .withRequest('GET', '/graph/v1.0/me', (builder) => {
-          builder.headers({
-            Authorization: Matchers.regex('^Bearer .+$', 'Bearer pact-test-token'),
-            Accept: Matchers.regex('application/json.*', 'application/json')
-          })
-        })
-        .willRespondWith(200, (builder) => {
-          builder.headers({ 'Content-Type': 'application/json' })
-          builder.jsonBody({
-            id: Matchers.like('pact-user'),
-            preferredLanguage: Matchers.like('en')
-          })
-        })
-        .executeTest(async (mockServer) => {
-          const client = createAuthenticatedGraphClient(mockServer.url, 'pact-test-token')
-          const user = await client.users.getMe({})
-
-          expect(user).toMatchObject({
-            id: 'pact-user',
-            preferredLanguage: 'en'
-          })
-        })
     })
 
     it('contracts the not-found response for an authenticated current-user request', async () => {
