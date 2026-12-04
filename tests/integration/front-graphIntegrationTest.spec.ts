@@ -35,7 +35,7 @@ const createAuthenticatedGraphClient = (
   accessToken: string
 ): ReturnType<typeof graph> => {
   const configStore = mockDeep<ClientServiceOptions['configStore']>()
-  configStore.serverUrl = serverUrl
+  Object.defineProperty(configStore, 'serverUrl', { value: serverUrl })
   const authStore = mockDeep<ClientServiceOptions['authStore']>()
   authStore.accessToken = accessToken
   authStore.guestContextReady = false
@@ -166,7 +166,9 @@ describe('GET /v1.0/me connectivity smoke test', () => {
       })
 
     const mocks = defaultComponentMocks()
-    mocks.$clientService.graphAuthenticated = liveGraphClient
+    mocks.$clientService.graphAuthenticated.users.getMe.mockImplementation((...args) =>
+      getMeSpy(...args)
+    )
     const wrapper = mount(AccountInformation, {
       global: {
         plugins: defaultPlugins({
